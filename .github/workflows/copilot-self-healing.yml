@@ -1,9 +1,20 @@
 name: Copilot Self Healing
 
+# Runs triggered by the Copilot review bot require manual approval
+# ("Approve and run workflows" in the PR merge box) because GitHub does not
+# auto-run Actions for workflow runs triggered by Copilot. If that approval is
+# missed and the run is instead re-run from the Actions tab, the original
+# review context is lost and the job below gets skipped. Use workflow_dispatch
+# below to manually re-trigger the self-heal request for a PR in that case.
 on:
   pull_request_review:
     types:
       - submitted
+  workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: "Pull request number to request a Copilot fix for"
+        required: true
 
 permissions:
   contents: write
@@ -12,7 +23,7 @@ permissions:
 
 jobs:
   self-heal:
-    if: github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
+    if: github.event_name == 'workflow_dispatch' || github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
 
     runs-on: ubuntu-latest
 
@@ -25,12 +36,18 @@ jobs:
         id: attempts
         with:
           script: |
+            const prNumber = context.payload.pull_request
+              ? context.payload.pull_request.number
+              : Number("${{ inputs.pull_request_number }}");
+
+            core.setOutput("pr_number", prNumber);
+
             const comments = await github.paginate(
               github.rest.issues.listComments,
               {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: context.payload.pull_request.number
+                issue_number: prNumber
               }
             );
 
@@ -71,6 +88,6 @@ jobs:
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: context.payload.pull_request.number,
+              issue_number: Number("${{ steps.attempts.outputs.pr_number }}"),
               body
             });

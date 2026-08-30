@@ -1,0 +1,76 @@
+name: Copilot Self Healing
+
+on:
+  pull_request_review:
+    types:
+      - submitted
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  self-heal:
+    if: github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Count Previous Attempts
+        uses: actions/github-script@v7
+        id: attempts
+        with:
+          script: |
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number
+              }
+            );
+
+            const count = comments.filter(c =>
+              c.body.includes("[COPILOT_SELF_HEAL]")
+            ).length;
+
+            core.setOutput("count", count);
+
+      - name: Stop After 3 Attempts
+        if: steps.attempts.outputs.count >= 3
+        run: |
+          echo "Maximum attempts reached"
+
+      - name: Request Fix From Copilot
+        if: steps.attempts.outputs.count < 3
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = `
+            [COPILOT_SELF_HEAL]
+
+            @copilot
+
+            Fix all unresolved Copilot Code Review comments.
+
+            Instructions:
+            - Follow .github/copilot-instructions.md
+            - Only address review findings
+            - Run tests
+            - Keep changes minimal
+            - Commit fixes to this pull request branch
+
+            If no actionable issues remain,
+            provide a summary only.
+            `;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              body
+            });

@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "LineAccessToken": "",
+    "LineChannelSecret": "",
+    "AzureOpenAIResourceName": "",
+    "AzureOpenAIDeploymentName": "",
+    "AzureOpenAIEndpoint": "",
+    "BingApiKey": "",
+    "AZURE_TENANT_ID": ""
+  }
+}
